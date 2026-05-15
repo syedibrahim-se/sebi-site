@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Assistant · SCORES.ai</title>
+  <meta name="description" content="SEBI SCORES AI Triage — static demo of an AI-powered grievance redressal application." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-active="assistant.html">
+
+<main>
+  <div class="page-head reveal">
+    <div>
+      <div class="page-eyebrow">Investigator copilot</div>
+      <h1 class="page-title">SCORES AI Assistant</h1>
+      <div class="page-sub">Ask anything about the active complaint queue, regulations or precedent cases.</div>
+    </div>
+  </div>
+
+  <div class="chat-shell reveal">
+    <aside class="card" style="display:flex;flex-direction:column;padding:12px;gap:8px">
+      <button class="btn btn-primary" id="newChat">+ New chat</button>
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:var(--muted);margin:8px 4px 0">Recent</div>
+      <div id="convs" style="display:flex;flex-direction:column;gap:2px"></div>
+    </aside>
+
+    <section class="chat-panel">
+      <div class="chat-panel-head">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#d946ef);display:grid;place-items:center;font-size:14px">🤖</div>
+          <div>
+            <div style="font-size:13px;font-weight:600">Nebula-Pro · grounded on SCORES KB</div>
+            <div style="font-size:11px;color:var(--ok);display:flex;align-items:center;gap:5px"><span class="dot"></span> Online · responses streamed</div>
+          </div>
+        </div>
+        <button class="btn" id="clearChat">Clear</button>
+      </div>
+      <div class="chat-stream" id="stream"></div>
+      <div class="chat-input">
+        <form id="chatForm">
+          <textarea id="chatInput" rows="1" placeholder="Ask the assistant…"></textarea>
+          <button class="send" id="sendBtn" type="submit">Send →</button>
+        </form>
+        <div style="text-align:center;font-size:10px;color:var(--muted);margin-top:6px">Static demo · responses are pre-scripted</div>
+      </div>
+    </section>
+
+    <aside class="card" style="display:flex;flex-direction:column;padding:14px;gap:14px">
+      <div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:var(--muted);margin-bottom:8px">Suggestions</div>
+        <div style="display:flex;flex-direction:column;gap:6px" id="presets"></div>
+      </div>
+      <div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:var(--muted);margin-bottom:8px">Context</div>
+        <div class="kv"><span>Knowledge base</span><span>SCORES v3.2</span></div>
+        <div class="kv"><span>Records</span><span>1.2M complaints</span></div>
+        <div class="kv"><span>Last sync</span><span>4 min ago</span></div>
+      </div>
+      <div style="margin-top:auto;padding:10px;border-radius:10px;background:var(--panel-2);border:1px solid var(--border);font-size:11px;color:var(--muted)">All queries are logged for audit. PII automatically redacted.</div>
+    </aside>
+  </div>
+</main>
+<script>
+  const PRESETS = [
+    "How many high-priority complaints are open this week?",
+    "Summarise all unauthorised trading complaints from Mumbai.",
+    "What's the typical resolution time for IPO refund cases?",
+    "Draft a reply for the most recent KYC freeze complaint.",
+  ];
+  const REPLIES = {
+    default: "Based on the latest SCORES data:\n\n**Findings**\n• 142 high-priority complaints are currently open\n• Median resolution time is 8.6 days, well within SLA\n• Top category this week: Unauthorised Trading (37 cases)\n\nWould you like me to break this down by intermediary or generate a draft reply?"
+  };
+  const presets = document.getElementById('presets');
+  presets.innerHTML = PRESETS.map(p => `<button class="preset">${p}</button>`).join('');
+
+  const stream = document.getElementById('stream');
+  const input = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const convs = document.getElementById('convs');
+  let conversations = [
+    { id: 'c1', title: 'Welcome chat' },
+    { id: 'c2', title: 'High-priority audit' },
+    { id: 'c3', title: 'IPO refund summary' },
+  ];
+  let activeId = 'c1';
+
+  function renderConvs() {
+    convs.innerHTML = conversations.map(c => `
+      <button class="nav-item ${c.id===activeId?'active':''}" onclick="selectConv('${c.id}')" style="border:0;background:${c.id===activeId?'var(--panel-2)':'transparent'};text-align:left;cursor:pointer">
+        💬 <span style="flex:1">${c.title}</span>
+      </button>`).join('');
+  }
+  window.selectConv = (id) => { activeId = id; renderConvs(); };
+  renderConvs();
+
+  function bubble(role, text) {
+    const div = document.createElement('div');
+    div.className = 'bubble ' + role;
+    div.innerHTML = renderMd(text);
+    stream.appendChild(div);
+    stream.scrollTop = stream.scrollHeight;
+    return div;
+  }
+  function renderMd(t) {
+    return t.split('\n').map(l => l.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')).join('<br/>');
+  }
+
+  bubble('bot', "Hi! I'm the SCORES AI assistant. Ask about the queue, regulations or precedent cases — or pick a suggestion.");
+
+  function send(text) {
+    const t = (text||'').trim(); if (!t) return;
+    bubble('user', t);
+    input.value = '';
+    sendBtn.disabled = true;
+    const typing = document.createElement('div');
+    typing.className = 'bubble bot typing';
+    typing.innerHTML = '<span></span><span></span><span></span>';
+    stream.appendChild(typing); stream.scrollTop = stream.scrollHeight;
+    setTimeout(() => {
+      typing.remove();
+      const b = bubble('bot', '');
+      const reply = REPLIES.default;
+      let i = 0;
+      const it = setInterval(() => {
+        i += 3;
+        b.innerHTML = renderMd(reply.slice(0, i));
+        stream.scrollTop = stream.scrollHeight;
+        if (i >= reply.length) { clearInterval(it); sendBtn.disabled = false; }
+      }, 22);
+    }, 600);
+  }
+
+  document.getElementById('chatForm').onsubmit = (e) => { e.preventDefault(); send(input.value); };
+  input.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); send(input.value); }});
+  presets.querySelectorAll('button').forEach(b => b.onclick = () => send(b.textContent));
+  document.getElementById('clearChat').onclick = () => { stream.innerHTML=''; bubble('bot', 'Cleared. What\'s next?'); };
+  document.getElementById('newChat').onclick = () => {
+    const id='c'+Date.now();
+    conversations.unshift({ id, title:'New conversation' });
+    activeId=id; renderConvs();
+    stream.innerHTML=''; bubble('bot','New chat started. How can I help?');
+  };
+</script>
+
+<script src="assets/shared.js"></script>
+<script src="assets/charts.js"></script>
+<script>
+  SCORES.renderShell(document.body.dataset.active);
+  document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(()=>el.classList.add('in'), 80*i));
+</script>
+
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard · SCORES.ai</title>
+  <meta name="description" content="SEBI SCORES AI Triage — static demo of an AI-powered grievance redressal application." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-active="dashboard.html">
+
+<main>
+  <div class="page-head reveal">
+    <div>
+      <div class="page-eyebrow">Operations</div>
+      <h1 class="page-title">Triage Dashboard</h1>
+      <div class="page-sub">Live view of the SCORES AI pipeline — last 7 days.</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div class="seg" id="rangeSeg">
+        <button data-r="24h">24h</button>
+        <button data-r="7d" class="active">7d</button>
+        <button data-r="30d">30d</button>
+      </div>
+      <button class="btn btn-primary" onclick="alert('Mock: report exported')">
+        <span id="dlIco"></span> Export
+      </button>
+    </div>
+  </div>
+
+  <!-- KPI row with sparklines -->
+  <div class="kpi-grid reveal" id="kpiRow"></div>
+
+  <!-- Volume + capacity -->
+  <div class="row cols-3 reveal" style="margin-bottom:14px">
+    <div class="card glow">
+      <div style="display:flex;justify-content:space-between;align-items:start">
+        <div>
+          <div class="card-title">Complaint volume</div>
+          <div class="card-sub">Ingested vs auto-resolved</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="legend-chip"><span class="sw" style="background:#a78bfa"></span>Ingested</span>
+          <span class="legend-chip"><span class="sw" style="background:#34d399"></span>Auto-resolved</span>
+          <span class="pill"><span class="dot"></span> Live</span>
+        </div>
+      </div>
+      <div id="volChart" class="chart" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Pipeline capacity</div>
+      <div class="card-sub">Today · 5,000 complaints/day</div>
+      <div id="cap" style="margin-top:6px"></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px">
+        <span>3,482 used</span><span>1,518 left</span>
+      </div>
+      <div id="capMini" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+
+  <!-- Heatmap row -->
+  <div class="card reveal" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px">
+      <div>
+        <div class="card-title">Complaint heatmap</div>
+        <div class="card-sub">Volume intensity by day-of-week × hour-of-day</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted)">
+        Low
+        <div style="display:flex;gap:2px">
+          <span style="width:14px;height:10px;border-radius:2px;background:rgba(99,102,241,.18)"></span>
+          <span style="width:14px;height:10px;border-radius:2px;background:rgba(140,90,240,.45)"></span>
+          <span style="width:14px;height:10px;border-radius:2px;background:rgba(180,75,240,.7)"></span>
+          <span style="width:14px;height:10px;border-radius:2px;background:rgba(217,70,239,.95)"></span>
+        </div>
+        High
+      </div>
+    </div>
+    <div id="heat" style="margin-top:10px"></div>
+  </div>
+
+  <!-- Categories + Routing -->
+  <div class="row cols-3 reveal" style="margin-bottom:14px">
+    <div class="card">
+      <div class="card-title">Top complaint categories</div>
+      <div class="card-sub">Last 7 days · share of total</div>
+      <div id="catBars" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Routing load</div>
+      <div class="card-sub">Active workload by cell</div>
+      <div id="routeChart" class="chart" style="height:220px"></div>
+    </div>
+  </div>
+
+  <!-- AI confidence + Resolution time + SLA breach risk -->
+  <div class="row cols-3-eq reveal" style="margin-bottom:14px">
+    <div class="card">
+      <div class="card-title">AI confidence</div>
+      <div class="card-sub">Decisions in the last 24h</div>
+      <div id="confChart" style="margin-top:10px"></div>
+      <div class="chip-row">
+        <span class="legend-chip"><span class="sw" style="background:#34d399"></span>High ≥0.9 · 71%</span>
+        <span class="legend-chip"><span class="sw" style="background:#fbbf24"></span>Medium · 22%</span>
+        <span class="legend-chip"><span class="sw" style="background:#f43f5e"></span>Low · 7%</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Median resolution time</div>
+      <div class="card-sub">By category (hours)</div>
+      <div id="resTimeChart" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">SLA status</div>
+      <div class="card-sub">Active complaints by stage</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px" id="slaList"></div>
+    </div>
+  </div>
+
+  <!-- Live feed -->
+  <div class="card reveal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div><div class="card-title">Live triage feed</div><div class="card-sub">Most recent AI decisions</div></div>
+      <a class="btn" href="complaints.html">Open inbox →</a>
+    </div>
+    <div id="feed" class="list"></div>
+  </div>
+</main>
+
+<script src="assets/icons.js"></script>
+<script src="assets/shared.js"></script>
+<script src="assets/charts.js"></script>
+<script>
+  SCORES.renderShell(document.body.dataset.active);
+  document.getElementById('dlIco').innerHTML = SCORES_ICONS.svg('download', 14, 'white');
+
+  // ── KPI cards with sparklines ──
+  const kpis = [
+    { icon:'inbox',    grad:'linear-gradient(135deg,#6366f1,#d946ef)', val:'3,482', lab:'Complaints ingested', delta:'+8.4%',  dir:'up',   spark:[420,380,440,510,560,520,610,652], color:'#a78bfa' },
+    { icon:'cpu',      grad:'linear-gradient(135deg,#22d3ee,#3b82f6)', val:'3,219', lab:'Auto-triaged by AI',  delta:'+12.1%', dir:'up',   spark:[380,360,420,470,520,500,580,632], color:'#22d3ee' },
+    { icon:'bolt',     grad:'linear-gradient(135deg,#34d399,#10b981)', val:'1.4s',  lab:'Median latency',      delta:'−6.3%',  dir:'down', spark:[2.2,2.0,1.9,1.8,1.7,1.6,1.5,1.4], color:'#34d399' },
+    { icon:'shield',   grad:'linear-gradient(135deg,#fbbf24,#f97316)', val:'94.2%', lab:'SLA adherence',       delta:'+2.0%',  dir:'up',   spark:[88,89,90,91,92,93,93.5,94.2], color:'#fbbf24' },
+  ];
+  document.getElementById('kpiRow').innerHTML = kpis.map((k,i) => `
+    <div class="kpi">
+      <div style="display:flex;justify-content:space-between;align-items:start">
+        <div class="kpi-icon" style="background:${k.grad}">${SCORES_ICONS.svg(k.icon,18,'white')}</div>
+        <span class="${k.dir==='up'?'delta-up':'delta-down'}" style="font-weight:600">${k.delta}</span>
+      </div>
+      <div class="kpi-val">${k.val}</div>
+      <div class="kpi-lab">${k.lab}</div>
+      <div class="kpi-spark" id="ksp${i}"></div>
+    </div>`).join('');
+  kpis.forEach((k,i) => SCORES_CHARTS.sparkline(document.getElementById('ksp'+i), k.spark, k.color));
+
+  // ── Capacity donut + mini stats ──
+  SCORES_CHARTS.donutChart(document.getElementById('cap'), 70, { label: 'utilised', from:'#6366f1', to:'#d946ef' });
+  document.getElementById('capMini').innerHTML = [
+    { i:'pulse',    c:'linear-gradient(135deg,#22d3ee,#3b82f6)', v:'632/hr', l:'Current ingest rate' },
+    { i:'users',    c:'linear-gradient(135deg,#34d399,#10b981)', v:'14',     l:'Analysts online' },
+    { i:'alert',    c:'linear-gradient(135deg,#f43f5e,#ef4444)', v:'37',     l:'At-risk of SLA breach' },
+  ].map(m => `<div class="mini-stat">
+    <div class="mini-icon" style="background:${m.c}">${SCORES_ICONS.svg(m.i,16,'white')}</div>
+    <div><div class="mini-val">${m.v}</div><div class="mini-lab">${m.l}</div></div>
+  </div>`).join('');
+
+  // ── Heatmap (7 × 24) ──
+  function genHeat() {
+    const m = [];
+    for (let d=0; d<7; d++) {
+      const row = [];
+      for (let h=0; h<24; h++) {
+        // Higher daytime, lower weekend evening
+        const base = h>=9 && h<=18 ? 60 : h>=19 && h<=22 ? 30 : 8;
+        const wk = d>=5 ? 0.55 : 1;
+        row.push(Math.round((base + Math.sin((h+d)/3)*15) * wk + Math.random()*10));
+      }
+      m.push(row);
+    }
+    return m;
+  }
+  const heatData = genHeat();
+  SCORES_CHARTS.heatmap(document.getElementById('heat'), heatData);
+
+  // ── Category bars (gradient hBars) ──
+  SCORES_CHARTS.hBars(document.getElementById('catBars'),
+    SCORES.CATEGORIES.map(c => ({ l: c.name, v: c.count, color: `linear-gradient(90deg, ${c.color}, ${c.color}aa)` })));
+
+  // ── Routing bars (gradient) ──
+  const palette = ['#6366f1','#22d3ee','#34d399','#fbbf24','#f43f5e'];
+  SCORES_CHARTS.barChart(document.getElementById('routeChart'),
+    SCORES.ROUTES.map((r,i) => ({ l: r.name.split(' ')[0], v: r.load, color: palette[i % palette.length] })), { height: 220 });
+
+  // ── AI confidence distribution (bar) ──
+  SCORES_CHARTS.barChart(document.getElementById('confChart'), [
+    { l:'<.5',   v:8,  color:'#f43f5e' },
+    { l:'.5-.7', v:14, color:'#fb923c' },
+    { l:'.7-.85',v:22, color:'#fbbf24' },
+    { l:'.85-.9',v:28, color:'#a3e635' },
+    { l:'.9-1',  v:71, color:'#34d399' },
+  ], { height: 180 });
+
+  // ── Resolution time bars ──
+  SCORES_CHARTS.barChart(document.getElementById('resTimeChart'), [
+    { l:'IPO/ASBA',     v:18, color:'#22d3ee' },
+    { l:'MF Redeem',    v:42, color:'#a855f7' },
+    { l:'Unauth Trade', v:96, color:'#f43f5e' },
+    { l:'KYC',          v:30, color:'#60a5fa' },
+    { l:'AMC',          v:22, color:'#34d399' },
+  ], { height: 180 });
+
+  // ── SLA list ──
+  document.getElementById('slaList').innerHTML = [
+    { l:'On track',     v:248, c:'#34d399', i:'check' },
+    { l:'Approaching',  v:62,  c:'#fbbf24', i:'clock' },
+    { l:'Breached',     v:9,   c:'#f43f5e', i:'alert' },
+    { l:'Resolved 24h', v:412, c:'#22d3ee', i:'spark' },
+  ].map(s => `<div class="mini-stat">
+    <div class="mini-icon" style="background:${s.c}">${SCORES_ICONS.svg(s.i,16,'white')}</div>
+    <div style="flex:1;display:flex;justify-content:space-between;align-items:center">
+      <div class="mini-lab" style="font-size:13px;color:var(--text)">${s.l}</div>
+      <div class="mini-val">${s.v}</div>
+    </div>
+  </div>`).join('');
+
+  // ── Volume area dual-series ──
+  function genVol(days) {
+    return Array.from({length: days}, (_, i) => {
+      const ingested = Math.round(300 + Math.sin(i/2)*180 + Math.random()*200);
+      return {
+        l: days===24 ? `${i}h` : `D${i+1}`,
+        ingested,
+        resolved: Math.round(ingested * (0.78 + Math.random()*0.12)),
+      };
+    });
+  }
+  function setRange(r) {
+    const d = r==='24h'?24 : r==='7d'?7 : 30;
+    const v = genVol(d);
+    SCORES_CHARTS.areaChart(document.getElementById('volChart'), {
+      series: [
+        { data: v.map(x => ({ l:x.l, v:x.ingested })), color:'#a78bfa', label:'Ingested', fill:true },
+        { data: v.map(x => ({ l:x.l, v:x.resolved })), color:'#34d399', label:'Auto-resolved', fill:true },
+      ]
+    });
+  }
+  setRange('7d');
+  document.querySelectorAll('#rangeSeg button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); setRange(b.dataset.r);
+  });
+  window.addEventListener('resize', () => setRange(document.querySelector('#rangeSeg .active').dataset.r));
+
+  // ── Live feed ──
+  document.getElementById('feed').innerHTML = SCORES.COMPLAINTS.slice(0,5).map(c => `
+    <div class="list-row" onclick="location.href='detail.html?id=${c.id}'">
+      <div class="list-id">${c.id}</div>
+      <div>
+        <div class="list-subj">${c.subj}</div>
+        <div class="list-meta"><span>${c.from}</span>·<span>${c.time}</span>·<span class="pill ${c.priority==='High'?'high':c.priority==='Medium'?'med':'low'}">${c.priority}</span></div>
+      </div>
+      <span class="pill ${c.status.toLowerCase().replace(' ','')==='inreview'?'review':c.status.toLowerCase()}">${c.status}</span>
+    </div>`).join('');
+
+  document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(()=>el.classList.add('in'), 80*i));
+</script>
+
+</body>
+</html>

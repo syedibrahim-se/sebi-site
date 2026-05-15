@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Settings · SCORES.ai</title>
+  <meta name="description" content="SEBI SCORES AI Triage — static demo of an AI-powered grievance redressal application." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-active="settings.html">
+
+<main>
+  <div class="page-head reveal">
+    <div>
+      <div class="page-eyebrow">Workspace</div>
+      <h1 class="page-title">Settings</h1>
+      <div class="page-sub">Configure model behaviour, security and routing rules.</div>
+    </div>
+  </div>
+
+  <div class="row cols-2 reveal" style="margin-bottom:14px">
+    <div class="card">
+      <div class="card-title">Profile</div>
+      <div class="card-sub">Officer details</div>
+      <div style="margin-top:14px;display:flex;flex-direction:column;gap:10px">
+        <label style="font-size:12px;color:var(--muted)">Full name<input class="search" style="width:100%;margin-top:4px" value="Syed Ibrahim"/></label>
+        <label style="font-size:12px;color:var(--muted)">Email<input class="search" style="width:100%;margin-top:4px" value="syed@sebi.gov.in"/></label>
+        <label style="font-size:12px;color:var(--muted)">Department<input class="search" style="width:100%;margin-top:4px" value="Office of Investor Assistance"/></label>
+        <button class="btn btn-primary" style="align-self:start" onclick="alert('Mock: profile saved')">Save changes</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Model configuration</div>
+      <div class="card-sub">Tune the triage pipeline</div>
+      <div style="margin-top:14px;display:flex;flex-direction:column;gap:10px">
+        <label style="font-size:12px;color:var(--muted)">Primary model
+          <select class="search" style="width:100%;margin-top:4px;background:var(--panel-2)">
+            <option>Nebula-Pro (default)</option><option>Nebula-Flash</option><option>Nebula-Vision</option>
+          </select>
+        </label>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Confidence threshold</span><span id="thrVal">0.75</span></div>
+          <input id="thr" type="range" min="0.5" max="0.99" step="0.01" value="0.75" style="width:100%;accent-color:#d946ef"/>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Auto-route below</span><span id="rtVal">SLA-7d</span></div>
+          <input id="rt" type="range" min="0" max="2" step="1" value="1" style="width:100%;accent-color:#6366f1"/>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card reveal">
+    <div class="card-title">Toggles & policies</div>
+    <div id="settingsList"></div>
+  </div>
+</main>
+<script>
+  const opts = [
+    { l:'PII redaction', d:'Mask PAN, Aadhaar, mobile and bank details before LLM calls.', on:true },
+    { l:'Human-in-the-loop', d:'Require officer approval for all auto-classifications below threshold.', on:true },
+    { l:'Auto-dispatch high priority', d:'Skip approval when confidence > 95% and category is critical.', on:false },
+    { l:'Multilingual support', d:'Translate Hindi / Tamil / Bengali complaints before triage.', on:true },
+    { l:'Email notifications', d:'Daily digest of pending approvals and SLA risks.', on:true },
+    { l:'Audit logging', d:'Persist every model query for regulatory audit (90-day retention).', on:true },
+  ];
+  const list = document.getElementById('settingsList');
+  list.innerHTML = opts.map((o,i) => `
+    <div class="setting-row">
+      <div><div class="lab">${o.l}</div><div class="desc">${o.d}</div></div>
+      <div class="toggle ${o.on?'on':''}" data-i="${i}"><span class="knob"></span></div>
+    </div>`).join('');
+  list.querySelectorAll('.toggle').forEach(t => t.onclick = () => t.classList.toggle('on'));
+  document.getElementById('thr').oninput = e => document.getElementById('thrVal').textContent = e.target.value;
+  document.getElementById('rt').oninput = e => {
+    document.getElementById('rtVal').textContent = ['Off','SLA-7d','Always'][e.target.value];
+  };
+</script>
+
+<script src="assets/shared.js"></script>
+<script src="assets/charts.js"></script>
+<script>
+  SCORES.renderShell(document.body.dataset.active);
+  document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(()=>el.classList.add('in'), 80*i));
+</script>
+
+</body>
+</html>

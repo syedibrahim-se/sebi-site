@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Analytics · SCORES.ai</title>
+  <meta name="description" content="SEBI SCORES AI Triage — model & pipeline analytics." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-active="analytics.html">
+
+<main>
+  <div class="page-head reveal">
+    <div>
+      <div class="page-eyebrow">Performance</div>
+      <h1 class="page-title">Model & Pipeline Analytics</h1>
+      <div class="page-sub">Live view of classification accuracy, latency budgets and SLA risk across the SCORES.ai pipeline.</div>
+    </div>
+    <div class="seg" id="rangeSeg">
+      <button data-r="24h">24h</button>
+      <button data-r="7d" class="active">7d</button>
+      <button data-r="30d">30d</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid reveal" id="kpiGrid"></div>
+
+  <div class="row cols-2 reveal" style="margin-bottom:14px">
+    <div class="card glow">
+      <div class="card-title">Accuracy vs. confidence</div>
+      <div class="card-sub">Top-1 accuracy and average model confidence</div>
+      <div id="accChart" class="chart"></div>
+    </div>
+    <div class="card glow">
+      <div class="card-title">Latency distribution</div>
+      <div class="card-sub">Inference latency percentiles (ms) — current window</div>
+      <div id="latChart" class="chart"></div>
+    </div>
+  </div>
+
+  <div class="row cols-3 reveal" style="margin-bottom:14px">
+    <div class="card glow">
+      <div class="card-title">Auto-resolution rate</div>
+      <div class="card-sub">Closed without analyst review</div>
+      <div id="donutAuto"></div>
+    </div>
+    <div class="card glow">
+      <div class="card-title">Model confidence</div>
+      <div class="card-sub">Mean across last 1k inferences</div>
+      <div id="donutConf"></div>
+    </div>
+    <div class="card glow">
+      <div class="card-title">SLA on-track</div>
+      <div class="card-sub">Cases within 15-day deadline</div>
+      <div id="donutSla"></div>
+    </div>
+  </div>
+
+  <div class="row cols-2 reveal" style="margin-bottom:14px">
+    <div class="card glow">
+      <div class="card-title">Per-category F1</div>
+      <div class="card-sub">Macro-F1 by SCORES grievance category</div>
+      <div id="f1Bars" style="margin-top:14px"></div>
+    </div>
+    <div class="card glow">
+      <div class="card-title">SLA breach risk</div>
+      <div class="card-sub">Cases approaching 15-day deadline</div>
+      <div id="slaChart" class="chart"></div>
+    </div>
+  </div>
+
+  <div class="row cols-2 reveal" style="margin-bottom:14px">
+    <div class="card glow">
+      <div class="card-title">Volume heatmap</div>
+      <div class="card-sub">Complaint arrivals · day × hour</div>
+      <div id="heat"></div>
+    </div>
+    <div class="card glow">
+      <div class="card-title">Error breakdown</div>
+      <div class="card-sub">Where misclassifications occur</div>
+      <div id="errBars"></div>
+    </div>
+  </div>
+
+  <div class="card glow reveal">
+    <div class="card-title">Model versions in production</div>
+    <div class="card-sub">Active models behind the triage pipeline</div>
+    <div id="modelTable" style="margin-top:14px"></div>
+  </div>
+</main>
+
+<script src="assets/icons.js"></script>
+<script src="assets/shared.js"></script>
+<script src="assets/charts.js"></script>
+<script>
+  SCORES.renderShell(document.body.dataset.active);
+
+  // ───── KPI cards with sparklines ─────
+  const kpis = [
+    { icon:'check',   grad:'linear-gradient(135deg,#6366f1,#d946ef)', val:'94.2%', lab:'Top-1 accuracy',    delta:'+1.8 pp', up:true,  spark:[88,89.5,90,91.2,92,92.8,93.4,94.2], color:'#a78bfa' },
+    { icon:'bolt',    grad:'linear-gradient(135deg,#22d3ee,#3b82f6)', val:'142 ms',lab:'P50 latency',       delta:'-23 ms',  up:true,  spark:[210,198,182,170,165,155,148,142], color:'#22d3ee' },
+    { icon:'shield',  grad:'linear-gradient(135deg,#34d399,#10b981)', val:'96.8%', lab:'Precision',         delta:'+0.9 pp', up:true,  spark:[94,94.8,95.2,95.6,96,96.3,96.6,96.8], color:'#34d399' },
+    { icon:'refresh', grad:'linear-gradient(135deg,#fbbf24,#f97316)', val:'92.1%', lab:'Recall',            delta:'+0.4 pp', up:true,  spark:[90,90.4,90.8,91,91.3,91.6,91.9,92.1], color:'#fbbf24' },
+    { icon:'chart',   grad:'linear-gradient(135deg,#f43f5e,#ef4444)', val:'1,284', lab:'Inferences / hr',   delta:'+12%',    up:true,  spark:[820,930,1010,1080,1150,1190,1240,1284], color:'#f43f5e' },
+    { icon:'clock',   grad:'linear-gradient(135deg,#a78bfa,#8b5cf6)', val:'4.2%',  lab:'SLA breach risk',   delta:'-1.1 pp', up:true,  spark:[7,6.5,6,5.6,5.1,4.7,4.4,4.2], color:'#8b5cf6' },
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map((k,i)=>`
+    <div class="kpi">
+      <div class="kpi-icon" style="background:${k.grad}">${SCORES_ICONS.svg(k.icon, 18, 'white')}</div>
+      <div class="kpi-val">${k.val}</div>
+      <div class="kpi-lab">${k.lab}</div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;color:${k.up?'#34d399':'#f43f5e'}">
+        <span>${k.up?'▲':'▼'}</span><span>${k.delta}</span><span style="color:var(--muted)">vs last period</span>
+      </div>
+      <div class="kpi-spark" id="ksp${i}"></div>
+    </div>`).join('');
+  kpis.forEach((k,i)=>SCORES_CHARTS.sparkline(document.getElementById('ksp'+i), k.spark, k.color));
+
+  // ───── Range-aware datasets ─────
+  function genSeries(range){
+    const N = range==='24h' ? 24 : range==='7d' ? 7 : 30;
+    const labels = range==='24h'
+      ? Array.from({length:N},(_,i)=>`${i}h`)
+      : Array.from({length:N},(_,i)=>`D${i+1}`);
+    const acc  = labels.map((l,i)=>({l, v: 90 + Math.sin(i/3)*2.2 + Math.random()*1.6 + i*0.06 }));
+    const conf = labels.map((l,i)=>({l, v: 85 + Math.cos(i/2.5)*3 + Math.random()*1.4 + i*0.05 }));
+    const sla  = labels.map((l,i)=>({l, v: 18 + Math.sin(i/1.5)*8 + Math.random()*5 }));
+    return { labels, acc, conf, sla };
+  }
+
+  function paint(range){
+    const { acc, conf, sla } = genSeries(range);
+    SCORES_CHARTS.areaChart(document.getElementById('accChart'), {
+      series:[
+        { data: acc,  color:'#34d399', label:'Accuracy %',  fill:true  },
+        { data: conf, color:'#a78bfa', label:'Confidence %', fill:false },
+      ]
+    });
+    SCORES_CHARTS.barChart(document.getElementById('latChart'), [
+      { l:'P50', v:142, color:'#34d399' },
+      { l:'P75', v:218, color:'#22d3ee' },
+      { l:'P90', v:342, color:'#fbbf24' },
+      { l:'P95', v:480, color:'#f97316' },
+      { l:'P99', v:920, color:'#f43f5e' },
+    ]);
+    SCORES_CHARTS.areaChart(document.getElementById('slaChart'),
+      sla, { color:'#f43f5e' });
+  }
+  paint('7d');
+
+  document.querySelectorAll('#rangeSeg button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); paint(b.dataset.r);
+  });
+
+  // ───── Donuts ─────
+  SCORES_CHARTS.donutChart(document.getElementById('donutAuto'), 71, { from:'#34d399', to:'#10b981', label:'auto-closed' });
+  SCORES_CHARTS.donutChart(document.getElementById('donutConf'), 88, { from:'#6366f1', to:'#d946ef', label:'avg confidence' });
+  SCORES_CHARTS.donutChart(document.getElementById('donutSla'),  95.8, { from:'#22d3ee', to:'#3b82f6', label:'on-track' });
+
+  // ───── Per-category F1 ─────
+  const f1 = SCORES.CATEGORIES.map((c,i) => ({ name:c.name, v: 88 + (i%5)*1.4, color:c.color }));
+  document.getElementById('f1Bars').innerHTML = f1.map(c => `
+    <div class="bar-row">
+      <span style="font-size:12.5px">${c.name}</span><span style="font-size:12px;color:var(--muted)">${c.v.toFixed(1)}%</span>
+      <div class="bar-track"><div class="bar-fill" data-w="${c.v}" style="width:0;background:${c.color}"></div></div>
+    </div>`).join('');
+  setTimeout(()=>document.querySelectorAll('#f1Bars .bar-fill').forEach(b=>b.style.width=b.dataset.w+'%'),100);
+
+  // ───── Heatmap ─────
+  const matrix = Array.from({length:7},(_,r)=>Array.from({length:24},(_,c)=>{
+    const officeBoost = (c>=9 && c<=18) ? 18 : 4;
+    const weekendDip = (r>=5) ? 0.55 : 1;
+    return Math.round((Math.random()*8 + officeBoost) * weekendDip);
+  }));
+  SCORES_CHARTS.heatmap(document.getElementById('heat'), matrix);
+
+  // ───── Error breakdown ─────
+  SCORES_CHARTS.hBars(document.getElementById('errBars'), [
+    { l:'Ambiguous category boundary', v:42, color:'linear-gradient(90deg,#6366f1,#d946ef)' },
+    { l:'PII redaction over-mask',     v:21, color:'linear-gradient(90deg,#22d3ee,#3b82f6)' },
+    { l:'Wrong intermediary routing',  v:18, color:'linear-gradient(90deg,#fbbf24,#f97316)' },
+    { l:'Multi-language fallback',     v:11, color:'linear-gradient(90deg,#34d399,#10b981)' },
+    { l:'Long-context truncation',     v: 8, color:'linear-gradient(90deg,#f43f5e,#ef4444)' },
+  ]);
+
+  // ───── Model versions table ─────
+  const models = [
+    { name:'scores-classifier', ver:'v3.2.1', traffic:'85%', acc:'94.2%', lat:'142 ms', status:'stable' },
+    { name:'scores-classifier', ver:'v3.3.0-rc', traffic:'15%', acc:'95.1%', lat:'168 ms', status:'canary' },
+    { name:'scores-summariser', ver:'v1.4.0',  traffic:'100%', acc:'—',   lat:'820 ms', status:'stable' },
+    { name:'scores-router',     ver:'v2.0.4',  traffic:'100%', acc:'97.6%', lat:'38 ms',  status:'stable' },
+    { name:'pii-redactor',      ver:'v0.9.2',  traffic:'100%', acc:'99.1%', lat:'24 ms',  status:'stable' },
+  ];
+  document.getElementById('modelTable').innerHTML = `
+    <div class="model-table">
+      <div class="mt-head"><span>Model</span><span>Version</span><span>Traffic</span><span>Accuracy</span><span>Latency</span><span>Status</span></div>
+      ${models.map(m => `
+        <div class="mt-row">
+          <span style="font-weight:600">${m.name}</span>
+          <span style="color:var(--muted);font-family:ui-monospace,monospace;font-size:12px">${m.ver}</span>
+          <span>${m.traffic}</span>
+          <span>${m.acc}</span>
+          <span>${m.lat}</span>
+          <span><span class="pill ${m.status==='canary'?'med':'low'}">${m.status}</span></span>
+        </div>`).join('')}
+    </div>`;
+
+  document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(()=>el.classList.add('in'), 80*i));
+</script>
+
+</body>
+</html>

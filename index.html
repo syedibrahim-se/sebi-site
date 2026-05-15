@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Overview · SCORES.ai</title>
+  <meta name="description" content="SEBI SCORES AI Triage — static demo of an AI-powered grievance redressal application." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-active="index.html">
+
+<main>
+  <section class="hero reveal">
+    <span class="eyebrow"><span style="width:6px;height:6px;border-radius:50%;background:#34d399"></span> SEBI SCORES PoC · v0.4</span>
+    <h1>AI-powered grievance triage<br/><span class="grad font-display">for India's investors.</span></h1>
+    <p>Classify, summarise and route every SCORES complaint in under two seconds — built on an LLM pipeline tuned for the Indian capital markets domain.</p>
+    <div style="margin-top:22px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+      <a class="btn btn-primary" href="dashboard.html">Open dashboard →</a>
+      <a class="btn" href="assistant.html">Try AI assistant</a>
+    </div>
+  </section>
+
+  <section class="kpi-grid reveal" id="heroKpis" style="margin-top:18px"></section>
+
+  <section class="feature-grid reveal" id="featGrid"></section>
+
+  <section class="future-band reveal">
+    <div class="fb-grid">
+      <div>
+        <div class="fb-eyebrow">Live pipeline</div>
+        <div class="fb-title font-display">Every complaint, classified in real time.</div>
+        <div class="fb-sub">The SCORES.ai engine ingests grievances 24×7, redacts PII, runs domain-tuned classification & summarisation, and routes each case to the right intermediary cell — all in under two seconds.</div>
+        <div class="chip-row" style="margin-top:14px">
+          <span class="legend-chip"><span class="sw" style="background:#34d399"></span> 1,284 / hr ingested</span>
+          <span class="legend-chip"><span class="sw" style="background:#a78bfa"></span> 142 ms median</span>
+          <span class="legend-chip"><span class="sw" style="background:#22d3ee"></span> 71% auto-resolved</span>
+        </div>
+      </div>
+      <div class="orbit">
+        <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div>
+        <div class="core">SCORES.ai</div>
+        <div class="sat o1" id="sat1"></div>
+        <div class="sat o2" id="sat2"></div>
+        <div class="sat o3" id="sat3"></div>
+      </div>
+    </div>
+    <div style="margin-top:22px">
+      <div class="fb-eyebrow" style="margin-bottom:8px">Recent activity</div>
+      <div class="activity-stream" id="activityStream"></div>
+    </div>
+  </section>
+</main>
+
+<script src="assets/icons.js"></script>
+<script src="assets/shared.js"></script>
+<script src="assets/charts.js"></script>
+<script>
+  SCORES.renderShell(document.body.dataset.active);
+  // Render hero KPIs with proper icons + sparklines
+  const heroKpis = [
+    { icon: 'bolt',     grad: 'linear-gradient(135deg,#6366f1,#d946ef)', val: '1.4s',  lab: 'Median triage time',     spark: [3.2,2.8,2.4,2.1,1.9,1.7,1.5,1.4], color: '#a78bfa' },
+    { icon: 'check',    grad: 'linear-gradient(135deg,#22d3ee,#3b82f6)', val: '94.2%', lab: 'Classification accuracy', spark: [88,89,90,91,92,93,94,94.2], color: '#22d3ee' },
+    { icon: 'refresh',  grad: 'linear-gradient(135deg,#34d399,#10b981)', val: '62%',   lab: 'Manual effort reduction', spark: [10,18,28,36,44,52,58,62], color: '#34d399' },
+    { icon: 'clock',    grad: 'linear-gradient(135deg,#fbbf24,#f97316)', val: '24×7',  lab: 'Always-on processing',    spark: [40,55,42,60,58,70,65,72], color: '#fbbf24' },
+  ];
+  document.getElementById('heroKpis').innerHTML = heroKpis.map((k, i) => `
+    <div class="kpi">
+      <div class="kpi-icon" style="background:${k.grad}">${SCORES_ICONS.svg(k.icon, 18, 'white')}</div>
+      <div class="kpi-val">${k.val}</div>
+      <div class="kpi-lab">${k.lab}</div>
+      <div class="kpi-spark" id="hsp${i}"></div>
+    </div>`).join('');
+  heroKpis.forEach((k, i) => SCORES_CHARTS.sparkline(document.getElementById('hsp'+i), k.spark, k.color));
+
+  const features = [
+    { icon:'check',    grad:'linear-gradient(135deg,#6366f1,#d946ef)', t:'Auto-classification', d:'42 SEBI complaint categories detected with calibrated confidence scores.' },
+    { icon:'doc',      grad:'linear-gradient(135deg,#22d3ee,#3b82f6)', t:'Smart summarisation', d:'Long, multi-language complaints reduced to a 3-line action brief.' },
+    { icon:'globe',    grad:'linear-gradient(135deg,#34d399,#10b981)', t:'Intelligent routing', d:'Auto-assigned to the right intermediary cell based on category + jurisdiction.' },
+    { icon:'chart',    grad:'linear-gradient(135deg,#fbbf24,#f97316)', t:'Real-time analytics',d:'Track SLA breach risk, category trends and route load — live.' },
+    { icon:'shield',   grad:'linear-gradient(135deg,#f43f5e,#ef4444)', t:'PII redaction',      d:'PAN, mobile and bank details masked before any LLM call.' },
+    { icon:'msg',      grad:'linear-gradient(135deg,#a78bfa,#8b5cf6)', t:'Investigator copilot',d:'Conversational assistant grounded on the live SCORES knowledge base.' },
+  ];
+  document.getElementById('featGrid').innerHTML = features.map(f => `
+    <div class="feature">
+      <div class="ico" style="background:${f.grad}">${SCORES_ICONS.svg(f.icon, 20, 'white')}</div>
+      <h3 style="margin:0 0 6px">${f.t}</h3>
+      <p style="margin:0;color:var(--muted);font-size:13px">${f.d}</p>
+    </div>`).join('');
+  // Orbit satellites
+  document.getElementById('sat1').innerHTML = SCORES_ICONS.svg('shield', 16, 'currentColor');
+  document.getElementById('sat2').innerHTML = SCORES_ICONS.svg('chart',  16, 'currentColor');
+  document.getElementById('sat3').innerHTML = SCORES_ICONS.svg('check',  16, 'currentColor');
+
+  // Live activity stream
+  const acts = [
+    { c:'#34d399', t:'SCR-24-019283 routed to <b>Stock Broker Cell</b>', when:'just now' },
+    { c:'#a78bfa', t:'Classifier v3.3.0-rc promoted to <b>15% canary</b>', when:'2m ago' },
+    { c:'#22d3ee', t:'Summary generated for <b>SCR-24-019281</b> · MF redemption', when:'3m ago' },
+    { c:'#fbbf24', t:'PII redaction caught PAN in <b>SCR-24-019277</b>', when:'5m ago' },
+    { c:'#f43f5e', t:'High-priority alert · <b>Unauthorised Trading</b>', when:'6m ago' },
+    { c:'#34d399', t:'SCR-24-019270 marked <b>Resolved</b> by analyst', when:'8m ago' },
+    { c:'#22d3ee', t:'Auto-classified 84 complaints in last hour', when:'12m ago' },
+  ];
+  const stream = document.getElementById('activityStream');
+  stream.innerHTML = acts.map(a => `
+    <div class="act-item">
+      <span class="act-dot" style="background:${a.c}"></span>
+      <div><div class="act-text">${a.t}</div><div class="act-time">${a.when}</div></div>
+    </div>`).join('');
+
+  // Periodically prepend a synthetic event for "live" feel
+  const synth = [
+    { c:'#a78bfa', t:'New complaint ingested · <b>IPO / ASBA</b>' },
+    { c:'#34d399', t:'Auto-resolved low-priority KYC query' },
+    { c:'#22d3ee', t:'Routing model picked <b>Registrar (RTA)</b>' },
+    { c:'#fbbf24', t:'Confidence below threshold — analyst review queued' },
+  ];
+  setInterval(() => {
+    const a = synth[Math.floor(Math.random()*synth.length)];
+    const node = document.createElement('div');
+    node.className = 'act-item';
+    node.innerHTML = `<span class="act-dot" style="background:${a.c}"></span>
+      <div><div class="act-text">${a.t}</div><div class="act-time">just now</div></div>`;
+    stream.prepend(node);
+    while (stream.children.length > 8) stream.lastChild.remove();
+  }, 4500);
+
+  document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(()=>el.classList.add('in'), 80*i));
+</script>
+
+</body>
+</html>

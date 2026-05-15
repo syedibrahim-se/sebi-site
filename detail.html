@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Triage detail · SCORES.ai</title>
+  <meta name="description" content="SEBI SCORES AI Triage — static demo of an AI-powered grievance redressal application." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-active="detail.html">
+
+<main>
+  <div class="page-head reveal">
+    <div>
+      <div class="page-eyebrow">Triage detail</div>
+      <h1 class="page-title" id="dSubj">…</h1>
+      <div class="page-sub" id="dMeta">…</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" onclick="history.back()">← Back</button>
+      <button class="btn btn-primary" id="approveBtn">Approve & dispatch</button>
+    </div>
+  </div>
+
+  <div class="detail-grid reveal">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="card">
+        <div class="card-title">Original complaint</div>
+        <p id="dBody" style="color:var(--muted);font-size:13.5px;line-height:1.65;margin:8px 0 0"></p>
+      </div>
+      <div class="card">
+        <div class="card-title" style="display:flex;align-items:center;gap:8px">AI summary <span class="pill" style="color:#a78bfa;border-color:rgba(167,139,250,.3);background:rgba(167,139,250,.08)">Generated</span></div>
+        <ul style="margin:10px 0 0;padding-left:18px;color:var(--text);font-size:13.5px;line-height:1.7">
+          <li>Investor reports financial loss and lack of broker response.</li>
+          <li>Possible breach of consent / authorisation framework.</li>
+          <li>Recommended action: route to Stock Broker Cell with priority flag.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Workflow</div>
+        <div class="steps" style="margin-top:12px">
+          <div class="step done"><div class="step-dot">✓</div><div><div style="font-size:13.5px;font-weight:500">Ingested via SCORES portal</div><div style="font-size:12px;color:var(--muted)">12 min ago</div></div></div>
+          <div class="step done"><div class="step-dot">✓</div><div><div style="font-size:13.5px;font-weight:500">PII redacted, language detected (EN)</div><div style="font-size:12px;color:var(--muted)">11 min ago</div></div></div>
+          <div class="step done"><div class="step-dot">✓</div><div><div style="font-size:13.5px;font-weight:500">Classified & summarised by Nebula-Pro</div><div style="font-size:12px;color:var(--muted)">11 min ago</div></div></div>
+          <div class="step"><div class="step-dot">4</div><div><div style="font-size:13.5px;font-weight:500">Awaiting officer approval</div><div style="font-size:12px;color:var(--muted)">— pending —</div></div></div>
+          <div class="step pending"><div class="step-dot">5</div><div><div style="font-size:13.5px;font-weight:500">Dispatch to intermediary</div><div style="font-size:12px;color:var(--muted)">queued</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="card">
+        <div class="card-title">AI classification</div>
+        <div class="kv"><span>Category</span><span id="dCat" style="font-weight:500"></span></div>
+        <div class="kv"><span>Confidence</span><span id="dConf"></span></div>
+        <div class="kv"><span>Priority</span><span id="dPri"></span></div>
+        <div class="kv"><span>Routed to</span><span id="dRoute"></span></div>
+        <div class="kv"><span>SLA</span><span style="color:var(--ok)">15 days · on-track</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Suggested response</div>
+        <p style="font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0">Dear Investor, we acknowledge your grievance and have forwarded it to the relevant Stock Broker for resolution. You will be notified within 7 working days…</p>
+        <button class="btn" style="width:100%" onclick="alert('Mock: response sent')">Use this response</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Similar past cases</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-top:8px;display:flex;flex-direction:column;gap:8px">
+          <a href="#" style="color:inherit;text-decoration:none" class="list-row" style="padding:8px 0">SCR-23-104782 · Resolved in 9d</a>
+          <a href="#" style="color:inherit;text-decoration:none" class="list-row" style="padding:8px 0">SCR-23-100231 · Resolved in 12d</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  const id = new URLSearchParams(location.search).get('id') || SCORES.COMPLAINTS[0].id;
+  const c = SCORES.COMPLAINTS.find(x => x.id === id) || SCORES.COMPLAINTS[0];
+  document.getElementById('dSubj').textContent = c.subj;
+  document.getElementById('dMeta').innerHTML = `<span style="font-family:ui-monospace,monospace">${c.id}</span> · ${c.from} · ${c.time}`;
+  document.getElementById('dBody').textContent = c.body;
+  document.getElementById('dCat').textContent = c.category;
+  document.getElementById('dConf').innerHTML = `<span style="color:var(--ok)">${(c.confidence*100).toFixed(1)}%</span>`;
+  document.getElementById('dPri').innerHTML = `<span class="pill ${c.priority==='High'?'high':c.priority==='Medium'?'med':'low'}">${c.priority}</span>`;
+  document.getElementById('dRoute').textContent = c.routedTo;
+  document.getElementById('approveBtn').onclick = () => { alert('Mock: complaint dispatched to ' + c.routedTo); location.href='complaints.html'; };
+</script>
+
+<script src="assets/shared.js"></script>
+<script src="assets/charts.js"></script>
+<script>
+  SCORES.renderShell(document.body.dataset.active);
+  document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(()=>el.classList.add('in'), 80*i));
+</script>
+
+</body>
+</html>

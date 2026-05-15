@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Complaints · SCORES.ai</title>
+  <meta name="description" content="SEBI SCORES AI Triage — complaints inbox." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-active="complaints.html">
+
+<main>
+  <div class="page-head reveal">
+    <div>
+      <div class="page-eyebrow">Inbox</div>
+      <h1 class="page-title">Complaints Queue</h1>
+      <div class="page-sub">All grievances ingested into the SCORES.ai pipeline — filter, search and triage.</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="exportBtn">Export CSV</button>
+      <button class="btn btn-primary" onclick="alert('Mock: open new complaint form')">+ Manual entry</button>
+    </div>
+  </div>
+
+  <!-- Summary stat strip -->
+  <div class="kpi-grid reveal" id="statStrip"></div>
+
+  <!-- Filter bar -->
+  <div class="card glow reveal" style="padding:14px;margin-bottom:14px">
+    <div class="filter-bar">
+      <div class="search-inline">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.55"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input id="searchInput" placeholder="Search by ID, subject, name or category…" />
+      </div>
+      <div class="seg" id="filterPriority">
+        <button data-f="all" class="active">All priority</button>
+        <button data-f="High">High</button>
+        <button data-f="Medium">Medium</button>
+        <button data-f="Low">Low</button>
+      </div>
+      <div class="seg" id="filterStatus">
+        <button data-s="all" class="active">All status</button>
+        <button data-s="New">New</button>
+        <button data-s="In Review">In Review</button>
+        <button data-s="Routed">Routed</button>
+        <button data-s="Resolved">Resolved</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs / status breakdown -->
+  <div class="card glow reveal" style="padding:0">
+    <div class="tabs-bar" id="tabsBar"></div>
+    <div id="list" class="list"></div>
+    <div id="emptyState" class="empty-state" style="display:none">
+      <div class="empty-ico">∅</div>
+      <div style="font-weight:600;margin-top:8px">No complaints match your filters</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px">Try clearing search or switching tabs.</div>
+    </div>
+  </div>
+</main>
+
+<script src="assets/icons.js"></script>
+<script src="assets/shared.js"></script>
+<script src="assets/charts.js"></script>
+<script>
+  SCORES.renderShell(document.body.dataset.active);
+
+  // Extend dataset for richer demo
+  const EXTRA = [
+    { id:"SCR-24-019244", subj:"Bonus shares not credited", body:"Company declared 1:1 bonus on 15 Mar but my demat shows old quantity.", from:"Lalita Rao · Hyderabad", time:"10 hr ago", category:"Corporate Action", priority:"Low", routedTo:"Registrar (RTA)", confidence:0.93, status:"Routed" },
+    { id:"SCR-24-019238", subj:"Front-running suspected by broker", body:"Repeated pattern of broker squaring off positions seconds before adverse moves.", from:"Arjun Nair · Bengaluru", time:"12 hr ago", category:"Unauthorised Trading", priority:"High", routedTo:"Investigation Dept", confidence:0.81, status:"New" },
+    { id:"SCR-24-019231", subj:"NRI account dividend TDS mismatch", body:"TDS deducted at 20% instead of treaty rate of 10%.", from:"Sunita Pillai · NRI · Dubai", time:"14 hr ago", category:"Corporate Action", priority:"Medium", routedTo:"Registrar (RTA)", confidence:0.87, status:"In Review" },
+    { id:"SCR-24-019225", subj:"SIP debited but units not allotted", body:"Three SIP installments debited in March, only one shows units allotted.", from:"Ramesh Gupta · Lucknow", time:"16 hr ago", category:"MF Redemption Delay", priority:"Medium", routedTo:"AMC Helpdesk", confidence:0.95, status:"Routed" },
+    { id:"SCR-24-019218", subj:"PMS performance fee dispute", body:"PMS provider charged 20% performance fee despite portfolio underperforming benchmark.", from:"Deepa Kumar · Mumbai", time:"1 day ago", category:"KYC / Account", priority:"Medium", routedTo:"Investigation Dept", confidence:0.79, status:"In Review" },
+    { id:"SCR-24-019210", subj:"Rights issue entitlement missed", body:"DP did not communicate rights issue offer; entitlement lapsed.", from:"Hari Menon · Trivandrum", time:"1 day ago", category:"Corporate Action", priority:"Low", routedTo:"DP Grievance Cell", confidence:0.84, status:"Resolved" },
+    { id:"SCR-24-019204", subj:"Algo trading software unauthorised", body:"Broker enabled algo without my consent and disclosure.", from:"Vivek Joshi · Pune", time:"1 day ago", category:"Unauthorised Trading", priority:"High", routedTo:"Stock Broker Cell", confidence:0.92, status:"New" },
+  ];
+  const ALL = [...SCORES.COMPLAINTS, ...EXTRA];
+
+  let stateP='all', stateS='all', stateQ='';
+
+  // ───── Stat strip ─────
+  function buildStats(){
+    const total = ALL.length;
+    const high  = ALL.filter(c=>c.priority==='High').length;
+    const open  = ALL.filter(c=>c.status==='New' || c.status==='In Review').length;
+    const resolved = ALL.filter(c=>c.status==='Resolved').length;
+    const avgConf = (ALL.reduce((a,c)=>a+c.confidence,0)/ALL.length*100).toFixed(1);
+    const stats = [
+      { icon:'inbox',  grad:'linear-gradient(135deg,#6366f1,#d946ef)', val: total,    lab:'Total complaints' },
+      { icon:'shield', grad:'linear-gradient(135deg,#f43f5e,#ef4444)', val: high,     lab:'High priority' },
+      { icon:'bolt',   grad:'linear-gradient(135deg,#fbbf24,#f97316)', val: open,     lab:'Open / in review' },
+      { icon:'check',  grad:'linear-gradient(135deg,#34d399,#10b981)', val: resolved, lab:'Resolved' },
+      { icon:'chart',  grad:'linear-gradient(135deg,#22d3ee,#3b82f6)', val: avgConf+'%', lab:'Avg confidence' },
+    ];
+    document.getElementById('statStrip').innerHTML = stats.map(s=>`
+      <div class="kpi">
+        <div class="kpi-icon" style="background:${s.grad}">${SCORES_ICONS.svg(s.icon, 18, 'white')}</div>
+        <div class="kpi-val">${s.val}</div>
+        <div class="kpi-lab">${s.lab}</div>
+      </div>`).join('');
+  }
+  buildStats();
+
+  // ───── Tabs (category quick-filter) ─────
+  function buildTabs(){
+    const counts = {};
+    ALL.forEach(c => counts[c.category] = (counts[c.category]||0)+1);
+    const tabs = [['all', 'All categories', ALL.length], ...Object.entries(counts).map(([k,v])=>[k,k,v])];
+    document.getElementById('tabsBar').innerHTML = tabs.map(([k,label,n],i)=>`
+      <button class="tab ${i===0?'active':''}" data-cat="${k}">
+        <span>${label}</span><span class="tab-count">${n}</span>
+      </button>`).join('');
+    document.querySelectorAll('#tabsBar .tab').forEach(b => b.onclick = () => {
+      document.querySelectorAll('#tabsBar .tab').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      stateCat = b.dataset.cat; render();
+    });
+  }
+  let stateCat='all';
+  buildTabs();
+
+  // ───── List render ─────
+  function render(){
+    const q = stateQ.toLowerCase();
+    const items = ALL.filter(c =>
+      (stateP==='all'  || c.priority===stateP) &&
+      (stateS==='all'  || c.status===stateS) &&
+      (stateCat==='all'|| c.category===stateCat) &&
+      (!q || (c.id+c.subj+c.from+c.category).toLowerCase().includes(q))
+    );
+    const list = document.getElementById('list');
+    const empty = document.getElementById('emptyState');
+    if (!items.length) { list.innerHTML=''; empty.style.display='block'; return; }
+    empty.style.display='none';
+    list.innerHTML = items.map(c => {
+      const conf = Math.round(c.confidence*100);
+      const confColor = conf>=90 ? '#34d399' : conf>=80 ? '#fbbf24' : '#f43f5e';
+      const stCls = c.status.toLowerCase().replace(' ','')==='inreview'?'review':c.status.toLowerCase();
+      return `
+        <div class="list-row" onclick="location.href='detail.html?id=${c.id}'">
+          <div class="list-id">${c.id}</div>
+          <div>
+            <div class="list-subj">${c.subj}</div>
+            <div class="list-meta">
+              <span>${c.from}</span><span>·</span><span>${c.time}</span>
+              <span class="pill">${c.category}</span>
+              <span class="pill ${c.priority==='High'?'high':c.priority==='Medium'?'med':'low'}">${c.priority}</span>
+              <span style="color:var(--muted)">→ ${c.routedTo}</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+            <span class="pill ${stCls}">${c.status}</span>
+            <span style="font-size:11px;color:${confColor};font-weight:600">${conf}% conf.</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+  render();
+
+  // ───── Wire up filters ─────
+  document.getElementById('searchInput').oninput = (e) => { stateQ = e.target.value; render(); };
+  document.querySelectorAll('#filterPriority button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#filterPriority button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); stateP = b.dataset.f; render();
+  });
+  document.querySelectorAll('#filterStatus button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#filterStatus button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); stateS = b.dataset.s; render();
+  });
+  document.getElementById('exportBtn').onclick = () => alert('Mock: exported ' + ALL.length + ' rows to CSV');
+
+  document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(()=>el.classList.add('in'), 80*i));
+</script>
+
+</body>
+</html>
